@@ -3,10 +3,12 @@ import os
 import secrets
 from threading import Lock
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, Path, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
@@ -93,11 +95,42 @@ def verify_import_token(
         )
 
 
+def _configured_cors_origins() -> list[str]:
+    configured_origins = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+    origins = [
+        origin.strip()
+        for origin in configured_origins.split(",")
+        if origin.strip()
+    ]
+    for origin in origins:
+        parsed = urlsplit(origin)
+        if (
+            "*" in origin
+            or parsed.scheme not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise RuntimeError(
+                "CORS_ALLOWED_ORIGINS must contain exact origins without paths or wildcards"
+            )
+    return origins
+
+
 def create_app(
     store: SQLiteCatalogStore | None = None,
     validator: SnapshotValidator | None = None,
 ) -> FastAPI:
     application = FastAPI()
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=_configured_cors_origins(),
+        allow_methods=["GET"],
+        allow_headers=["Accept", "Content-Type", "Authorization"],
+    )
     import_operations: dict[UUID, ImportStatus] = {}
     import_operations_lock = Lock()
 
@@ -132,20 +165,6 @@ def create_app(
 
         return ProductImageStored(codigo=codigo, imagen=reference)
 
-    @application.get("/images/{codigo}")
-    def read_product_image(
-        codigo: Annotated[str, Path(pattern=PRODUCT_CODE_PATTERN)],
-    ) -> FileResponse:
-        try:
-            path, media_type = get_product_image(codigo)
-        except FileNotFoundError as error:
-            raise HTTPException(status_code=404, detail="Product image not found") from error
-        return FileResponse(
-            path,
-            media_type=media_type,
-            headers={"Cache-Control": "no-cache"},
-        )
-
     if store is not None:
         publisher = (
             CatalogPublisher(store, validator)
@@ -164,6 +183,7 @@ def create_app(
             except CatalogValidationError as error:
                 raise HTTPException(status_code=422, detail=error.issues) from error
             return {"version_id": version_id}
+
     else:
         @application.get(
             "/catalog",
@@ -197,45 +217,24 @@ def create_app(
             ]
             return create_and_publish_catalog(products)
 
-    @application.post(
-        "/products/{codigo}/image",
-        response_model=ProductImageStored,
-        status_code=201,
-        dependencies=[Depends(verify_import_token)],
-    )
-    async def upload_product_image(
-        codigo: Annotated[str, Path(pattern=PRODUCT_CODE_PATTERN)],
-        image: Annotated[UploadFile, File()],
-    ) -> ProductImageStored:
-        try:
-            contents = await image.read(MAX_IMAGE_SIZE_BYTES + 1)
-        finally:
-            await image.close()
-
-        try:
-            reference = store_product_image(codigo, contents)
-        except ProductImageTooLarge as error:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Image must not exceed {MAX_IMAGE_SIZE_BYTES} bytes",
-            ) from error
-        except InvalidProductImage as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
-
-        return ProductImageStored(codigo=codigo, imagen=reference)
-
     @application.get("/images/{codigo}")
     def read_product_image(
         codigo: Annotated[str, Path(pattern=PRODUCT_CODE_PATTERN)],
-    ) -> FileResponse:
+    ) -> Response:
         try:
-            path, media_type = get_product_image(codigo)
+            image, media_type = get_product_image(codigo)
         except FileNotFoundError as error:
             raise HTTPException(
                 status_code=404, detail="Product image not found"
             ) from error
+        if isinstance(image, bytes):
+            return Response(
+                content=image,
+                media_type=media_type,
+                headers={"Cache-Control": "no-cache"},
+            )
         return FileResponse(
-            path,
+            image,
             media_type=media_type,
             headers={"Cache-Control": "no-cache"},
         )

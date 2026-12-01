@@ -10,8 +10,13 @@ requires-python = ">=3.10"
 dependencies = [
     "fastapi[standard]>=0.162.5",
     "pillow>=12.3.0",
+    "psycopg[binary]>=3.2",
     "python-multipart>=0.0.32",
+    "vercel-blob>=0.5.0",
 ]
+
+[tool.vercel]
+entrypoint = "backend.main:app"
 
 [project.scripts]
 backend = "backend:main"

@@ -108,6 +108,27 @@ class CatalogVersionApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["detail"], "No catalog has been published")
 
+    def test_vercel_uses_postgres_adapter_when_database_url_is_configured(self) -> None:
+        with (
+            patch.dict(os.environ, {"DATABASE_URL": "postgresql://unused"}),
+            patch(
+                "backend.postgres_storage.get_published_catalog",
+                return_value=None,
+            ) as postgres_read,
+        ):
+            result = get_published_catalog()
+
+        self.assertIsNone(result)
+        postgres_read.assert_called_once_with()
+
+    def test_vercel_fails_closed_without_a_database_url(self) -> None:
+        with patch.dict(
+            os.environ,
+            {"VERCEL": "1", "DATABASE_URL": ""},
+        ):
+            with self.assertRaisesRegex(RuntimeError, "DATABASE_URL"):
+                get_published_catalog()
+
     def test_invalid_product_fields_are_rejected(self) -> None:
         invalid_fields = (
             ("codigo", "prod-001"),

@@ -1,13 +1,19 @@
 import os
 import tempfile
 import unittest
+from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from uuid import UUID
 
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.models import Product
+from backend.postgres_storage import (
+    create_and_publish_catalog as postgres_create_and_publish_catalog,
+)
 from backend.storage import get_catalog_version, get_published_catalog
 
 
@@ -128,6 +134,58 @@ class CatalogVersionApiTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "DATABASE_URL"):
                 get_published_catalog()
+
+    def test_postgres_catalog_insert_uses_connection_cursor(self) -> None:
+        created_at = datetime.now(timezone.utc)
+        product = Product(
+            codigo="PROD-001",
+            nombre="Alfajor de Dulce de Leche x6",
+            categoria="Panadería y Pastelería",
+            precio=Decimal("6500"),
+            stock=24,
+            imagen=None,
+            vigente=True,
+        )
+        connection = MagicMock(spec=["execute", "cursor"])
+        cursor = MagicMock(spec=["executemany"])
+        cursor_context = MagicMock()
+        cursor_context.__enter__.return_value = cursor
+        connection.cursor.return_value = cursor_context
+
+        version_result = MagicMock()
+        version_result.fetchone.return_value = {
+            "version_id": 4,
+            "created_at": created_at,
+        }
+        products_result = MagicMock()
+        products_result.fetchall.return_value = [
+            {
+                "codigo": product.codigo,
+                "nombre": product.nombre,
+                "categoria": product.categoria,
+                "precio": "6500",
+                "stock": product.stock,
+                "imagen": None,
+                "vigente": True,
+            }
+        ]
+        connection.execute.side_effect = [
+            version_result,
+            MagicMock(),
+            products_result,
+        ]
+        connection_context = MagicMock()
+        connection_context.__enter__.return_value = connection
+
+        with patch(
+            "backend.postgres_storage._connect",
+            return_value=connection_context,
+        ):
+            published = postgres_create_and_publish_catalog([product])
+
+        self.assertEqual(published.version_id, 4)
+        self.assertEqual(published.products[0].codigo, "PROD-001")
+        cursor.executemany.assert_called_once()
 
     def test_invalid_product_fields_are_rejected(self) -> None:
         invalid_fields = (

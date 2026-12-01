@@ -95,26 +95,27 @@ def create_and_publish_catalog(products: list[Product]) -> CatalogVersionRead:
         if version_row is None:
             raise RuntimeError("PostgreSQL did not return the new catalog version")
 
-        connection.executemany(
-            """
-            INSERT INTO products
-                (version_id, codigo, nombre, categoria, precio, stock, imagen, vigente)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            [
-                (
-                    version_row["version_id"],
-                    product.codigo,
-                    product.nombre,
-                    product.categoria,
-                    format(product.precio, "f"),
-                    product.stock,
-                    product.imagen,
-                    product.vigente,
-                )
-                for product in products
-            ],
-        )
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO products
+                    (version_id, codigo, nombre, categoria, precio, stock, imagen, vigente)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (
+                        version_row["version_id"],
+                        product.codigo,
+                        product.nombre,
+                        product.categoria,
+                        format(product.precio, "f"),
+                        product.stock,
+                        product.imagen,
+                        product.vigente,
+                    )
+                    for product in products
+                ],
+            )
         connection.execute(
             """
             INSERT INTO catalog_state (singleton, published_version_id)

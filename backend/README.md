@@ -229,7 +229,7 @@ detalles de configuración en la respuesta del health check.
 
 Vercel ejecuta FastAPI como una Function y asigna una URL HTTPS estable al
 proyecto. El directorio raíz del proyecto Vercel debe ser `backend/`; su
-`pyproject.toml` define `backend.main:app` como entrypoint y
+`pyproject.toml` define `src.backend.main:app` como entrypoint y
 `.python-version` selecciona Python 3.12. La función es sin estado: no uses
 SQLite ni el directorio local de imágenes como almacenamiento de producción.
 

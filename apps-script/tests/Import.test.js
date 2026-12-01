@@ -84,6 +84,18 @@ test("normalizes SI/NO and sends empty image as null", () => {
   assert.equal(snapshot[1].imagen, null);
 });
 
+test("preserves checkbox values for vigente", () => {
+  const requests = runImport([
+    headers,
+    productRow("PROD-001", true, ""),
+    productRow("PROD-002", false, ""),
+  ]);
+  const snapshot = JSON.parse(requests[0].options.payload).productos;
+
+  assert.equal(snapshot[0].vigente, true);
+  assert.equal(snapshot[1].vigente, false);
+});
+
 test("preserves HTTPS URLs and allowed image filename references", () => {
   const references = [
     "https://images.example.com/product.png",
@@ -114,7 +126,7 @@ test("rejects invalid vigente with the sheet row before sending", () => {
 
   assert.throws(
     () => importer.context.importCatalogSnapshot(),
-    /vigente en la fila 3 debe ser SI o NO/,
+    /vigente en la fila 3 debe ser SI, NO o una casilla de verificación/,
   );
   assert.equal(importer.requests.length, 0);
 });

@@ -140,6 +140,10 @@ function buildImportSnapshot_(values) {
 }
 
 function normalizeVigente_(value, rowNumber) {
+  if (typeof value === "boolean") {
+    return value;
+  }
+
   var normalized = sheetText_(value).toUpperCase();
   if (normalized === "SI") {
     return true;
@@ -148,7 +152,9 @@ function normalizeVigente_(value, rowNumber) {
     return false;
   }
   throw new Error(
-    "El valor de vigente en la fila " + rowNumber + " debe ser SI o NO."
+    "El valor de vigente en la fila " +
+      rowNumber +
+      " debe ser SI, NO o una casilla de verificación."
   );
 }
 

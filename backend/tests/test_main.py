@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID
 from unittest.mock import patch
 
@@ -129,3 +130,48 @@ class ImportEndpointTests(unittest.TestCase):
         with patch.dict(os.environ, {"CORS_ALLOWED_ORIGINS": "https://*.example"}):
             with self.assertRaisesRegex(RuntimeError, "exact origins"):
                 create_app()
+
+    def test_import_with_https_image_url_does_not_require_blob_storage(self) -> None:
+        token = "test-import-token"
+        image_url = "https://images.example.com/product.png"
+        snapshot = {
+            "productos": [
+                {
+                    "codigo": "PROD-001",
+                    "nombre": "Alfajor de Dulce de Leche x6",
+                    "categoria": "Panadería y Pastelería",
+                    "precio": 6500,
+                    "stock": 24,
+                    "imagen": image_url,
+                    "vigente": True,
+                }
+            ]
+        }
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "VERCEL": "1",
+                    "DATABASE_URL": "",
+                    "IMPORT_API_TOKEN": token,
+                    "BLOB_READ_WRITE_TOKEN": "",
+                    "VERCEL_BLOB_READ_WRITE_TOKEN": "",
+                    "BLOB_STORE_ID": "",
+                },
+            ),
+            patch("backend.main.create_import_operation"),
+            patch(
+                "backend.main.create_and_publish_catalog",
+                return_value=SimpleNamespace(version_id=1),
+            ) as publish_catalog,
+            patch("backend.main.complete_import_operation"),
+        ):
+            response = self.client.post(
+                "/imports",
+                headers={"Authorization": f"Bearer {token}"},
+                json=snapshot,
+            )
+
+        self.assertEqual(response.status_code, 202)
+        published_products = publish_catalog.call_args.args[0]
+        self.assertEqual(published_products[0].imagen, image_url)

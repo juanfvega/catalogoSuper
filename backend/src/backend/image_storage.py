@@ -27,6 +27,10 @@ class ProductImageTooLarge(ValueError):
     pass
 
 
+class ProductImageStorageNotConfigured(RuntimeError):
+    pass
+
+
 def product_image_reference(codigo: str) -> str:
     _validate_product_code(codigo)
     return f"/images/{codigo}"
@@ -49,8 +53,8 @@ def _image_path(codigo: str) -> Path:
     return _image_directory() / codigo
 
 
-def _uses_blob_storage() -> bool:
-    return os.environ.get("VERCEL") == "1" or any(
+def _blob_storage_configured() -> bool:
+    return any(
         os.environ.get(name)
         for name in (
             "BLOB_READ_WRITE_TOKEN",
@@ -58,6 +62,10 @@ def _uses_blob_storage() -> bool:
             "BLOB_STORE_ID",
         )
     )
+
+
+def _uses_blob_storage() -> bool:
+    return os.environ.get("VERCEL") == "1" or _blob_storage_configured()
 
 
 def _blob_path(codigo: str) -> str:
@@ -98,6 +106,10 @@ def _validate_image(contents: bytes) -> str:
 def store_product_image(codigo: str, contents: bytes) -> str:
     image_format = _validate_image(contents)
     if _uses_blob_storage():
+        if not _blob_storage_configured():
+            raise ProductImageStorageNotConfigured(
+                "Vercel Blob must be connected before uploading product images"
+            )
         from vercel import blob
 
         blob.sync.put_blob(
@@ -134,6 +146,8 @@ def store_product_image(codigo: str, contents: bytes) -> str:
 
 def has_product_image(codigo: str) -> bool:
     if _uses_blob_storage():
+        if not _blob_storage_configured():
+            return False
         from vercel import blob
 
         try:
@@ -147,6 +161,10 @@ def has_product_image(codigo: str) -> bool:
 
 def get_product_image(codigo: str) -> tuple[Path | bytes, str]:
     if _uses_blob_storage():
+        if not _blob_storage_configured():
+            raise ProductImageStorageNotConfigured(
+                "Vercel Blob must be connected before serving uploaded product images"
+            )
         from vercel import blob
 
         try:

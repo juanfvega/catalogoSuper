@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [tool.vercel]
-entrypoint = "backend.main:app"
+entrypoint = "src.backend.main:app"
 
 [project.scripts]
 backend = "backend:main"

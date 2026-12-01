@@ -237,9 +237,10 @@ SQLite ni el directorio local de imágenes como almacenamiento de producción.
 
 1. Crea una base PostgreSQL en Neon y copia su connection string de producción
    (preferiblemente la URL pooled).
-2. Crea un Vercel Blob store **público** y conéctalo al proyecto. El SDK de
-   Python usa la conexión OIDC de Vercel; también admite
-   `BLOB_READ_WRITE_TOKEN`.
+2. Solo si vas a cargar archivos con `POST /products/{codigo}/image`, crea un
+   Vercel Blob store **público** y conéctalo al proyecto. El SDK de Python usa
+   la conexión OIDC de Vercel; también admite `BLOB_READ_WRITE_TOKEN`. Si las
+   imágenes del catálogo usan URLs HTTPS externas, puedes omitir Blob.
 3. En **Vercel → Project → Settings → Environment Variables**, agrega los
    secretos para Production:
 
@@ -248,7 +249,7 @@ SQLite ni el directorio local de imágenes como almacenamiento de producción.
    | `DATABASE_URL` | Connection string de Neon |
    | `IMPORT_API_TOKEN` | Token bearer aleatorio y exclusivo para importar |
    | `CORS_ALLOWED_ORIGINS` | Orígenes web exactos separados por coma |
-   | `BLOB_READ_WRITE_TOKEN` | Solo si no se conecta Blob con OIDC |
+   | `BLOB_READ_WRITE_TOKEN` | Opcional: carga de imágenes sin conexión OIDC |
 
    No guardes estos valores en el repositorio, archivos `.env` versionados,
    logs ni solicitudes de soporte. Configura el mismo `IMPORT_API_TOKEN` en
@@ -279,9 +280,10 @@ SQLite ni el directorio local de imágenes como almacenamiento de producción.
   únicamente el primero debe incluir `Access-Control-Allow-Origin`.
 - Comprueba que `/imports` devuelve `401` sin token o con uno incorrecto y
   `202` con el token correcto y un snapshot válido. No uses el token en la URL.
-- Publica el catálogo y carga una imagen de prueba; luego despliega una nueva
-  versión y confirma que ambos siguen disponibles. Catálogo y operaciones se
-  guardan en Neon; las imágenes en Blob.
+- Publica el catálogo; si conectaste Blob, carga también una imagen de prueba.
+  Luego despliega una nueva versión y confirma que el catálogo sigue disponible
+  y, si usas Blob, que la imagen también persiste. Las URLs HTTPS externas se
+  guardan como referencias en Neon; el backend no descarga esos archivos.
 - Si una actualización rompe la API, vuelve a una deployment anterior desde
   **Vercel → Deployments**. No borres ni recrees la base o el Blob store al
   revertir código.

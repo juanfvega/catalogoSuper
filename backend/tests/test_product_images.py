@@ -168,6 +168,25 @@ class ProductImageApiTests(unittest.TestCase):
         self.assertTrue(head_blob.called)
         self.assertFalse((self.image_directory / "PROD-001").exists())
 
+    def test_vercel_without_blob_skips_image_lookup_and_rejects_uploads_clearly(self) -> None:
+        image_contents = self.png_image()
+        with patch.dict(
+            os.environ,
+            {
+                "VERCEL": "1",
+                "BLOB_READ_WRITE_TOKEN": "",
+                "VERCEL_BLOB_READ_WRITE_TOKEN": "",
+                "BLOB_STORE_ID": "",
+            },
+        ), patch("vercel.blob.sync.head_blob") as head_blob:
+            missing_image = self.client.get("/images/PROD-001")
+            upload_response = self.upload(image_contents)
+
+        self.assertEqual(missing_image.status_code, 503)
+        self.assertEqual(upload_response.status_code, 503)
+        self.assertFalse(head_blob.called)
+        self.assertFalse((self.image_directory / "PROD-001").exists())
+
     def test_catalog_rejects_an_image_reference_for_a_different_product(self) -> None:
         response = self.client.post(
             "/catalog/versions",

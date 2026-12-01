@@ -21,6 +21,7 @@ from backend.catalog import (
 from backend.image_storage import (
     MAX_IMAGE_SIZE_BYTES,
     InvalidProductImage,
+    ProductImageStorageNotConfigured,
     ProductImageTooLarge,
     get_product_image,
     has_product_image,
@@ -155,6 +156,8 @@ def create_app(
 
         try:
             reference = store_product_image(codigo, contents)
+        except ProductImageStorageNotConfigured as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
         except ProductImageTooLarge:
             raise HTTPException(
                 status_code=413,
@@ -223,6 +226,8 @@ def create_app(
     ) -> Response:
         try:
             image, media_type = get_product_image(codigo)
+        except ProductImageStorageNotConfigured as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
         except FileNotFoundError as error:
             raise HTTPException(
                 status_code=404, detail="Product image not found"

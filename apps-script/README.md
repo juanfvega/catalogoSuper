@@ -15,9 +15,10 @@ recibe; ese acuse no confirma que el catálogo ya esté publicado.
    empiezan con una letra o número y solo usan caracteres alfanuméricos, punto,
    guion o guion bajo; las columnas adicionales se ignoran.
 3. Mantén los códigos como texto en Sheets para preservar guiones y ceros
-   iniciales. `precio` debe ser numérico, `stock` un entero y `vigente` debe
-   decir `SI` o `NO` (se ignoran espacios alrededor y mayúsculas/minúsculas).
-   Por ejemplo, ` si ` se convierte en `true` y `no` en `false`.
+   iniciales. `precio` debe ser numérico y `stock` un entero. `vigente` puede
+   ser una casilla de verificación o el texto `SI`/`NO` (se ignoran espacios
+   alrededor y mayúsculas/minúsculas). Una casilla marcada se envía como
+   `true`; una desmarcada, como `false`.
 4. En **Configuración del proyecto → Propiedades del script**, agrega:
    - `IMPORT_API_URL`: URL completa HTTPS del endpoint, terminada en `/imports`
      (por ejemplo, `https://api.example.com/imports`).
@@ -42,12 +43,12 @@ manual del operador.
 El script lee todos los valores de la hoja activa, ignora filas vacías al final
 y detiene el envío si hay filas vacías entre productos para que los números de
 fila de los errores coincidan con Sheets. Antes de enviar el snapshot, valida
-cada fila: `vigente` debe ser `SI` o `NO`, e `imagen` debe estar vacía, ser una
-URL HTTPS válida o un nombre de archivo permitido. Ante un valor inválido, se
-indica el número de fila y no se envía el snapshot. Los valores se envían bajo
-`productos` con los nombres del contrato. `vigente` se envía como booleano JSON;
-`imagen` vacío se envía como `null`, y una referencia informada se conserva sin
-descargar ni subir el archivo.
+cada fila: `vigente` debe ser una casilla o `SI`/`NO`, e `imagen` debe estar
+vacía, ser una URL HTTPS válida o un nombre de archivo permitido. Ante un valor
+inválido, se indica el número de fila y no se envía el snapshot. Los valores se
+envían bajo `productos` con los nombres del contrato. `vigente` se envía como
+booleano JSON; `imagen` vacío se envía como `null`, y una referencia informada
+se conserva sin descargar ni subir el archivo.
 
 Un HTTP `202` con `operation_id` y estado `received` se muestra como acuse de
 recepción. Errores HTTP, configuración incompleta, encabezados inválidos y

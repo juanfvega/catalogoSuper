@@ -20,7 +20,10 @@ from pydantic import (
 
 _HTTP_URL = TypeAdapter(HttpUrl)
 PRODUCT_CODE_PATTERN = r"^[A-Z0-9-]{3,20}$"
-_IMAGE_FILENAME = re.compile(r"^[a-z0-9][a-z0-9._-]*\.(?:jpg|jpeg|png|webp)$")
+_IMAGE_FILENAME = re.compile(
+    r"^[a-z0-9][a-z0-9._-]*\.(?:jpg|jpeg|png|webp)$",
+    re.IGNORECASE | re.ASCII,
+)
 _IMAGE_PUBLIC_PATH = re.compile(r"^/images/[A-Z0-9-]{3,20}$")
 
 

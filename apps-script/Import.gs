@@ -116,17 +116,14 @@ function buildImportSnapshot_(values) {
       );
     }
 
-    var image = Object.prototype.hasOwnProperty.call(columnIndexes, "imagen")
-      ? row[columnIndexes.imagen]
-      : null;
-    image = isBlankCell_(image) ? null : String(image).trim();
-    if (image !== null && !/^https:\/\/\S+$/i.test(image)) {
-      throw new Error(
-        "La imagen de la fila " +
-          (rowIndex + 1) +
-          " debe ser una URL HTTPS o estar vacía."
-      );
-    }
+    var sheetRow = rowIndex + 1;
+    var image = normalizeImageReference_(
+      Object.prototype.hasOwnProperty.call(columnIndexes, "imagen")
+        ? row[columnIndexes.imagen]
+        : null,
+      sheetRow
+    );
+    var vigente = normalizeVigente_(row[columnIndexes.vigente], sheetRow);
 
     products.push({
       codigo: sheetText_(row[columnIndexes.codigo]),
@@ -135,11 +132,56 @@ function buildImportSnapshot_(values) {
       precio: row[columnIndexes.precio],
       stock: row[columnIndexes.stock],
       imagen: image,
-      vigente: row[columnIndexes.vigente],
+      vigente: vigente,
     });
   }
 
   return products;
+}
+
+function normalizeVigente_(value, rowNumber) {
+  var normalized = sheetText_(value).toUpperCase();
+  if (normalized === "SI") {
+    return true;
+  }
+  if (normalized === "NO") {
+    return false;
+  }
+  throw new Error(
+    "El valor de vigente en la fila " + rowNumber + " debe ser SI o NO."
+  );
+}
+
+function normalizeImageReference_(value, rowNumber) {
+  if (isBlankCell_(value)) {
+    return null;
+  }
+
+  var image = String(value).trim();
+  var isFilename = /^[a-z0-9][a-z0-9._-]*\.(?:jpg|jpeg|png|webp)$/i.test(
+    image
+  );
+  if (isValidHttpsUrl_(image) || isFilename) {
+    return image;
+  }
+
+  throw new Error(
+    "La imagen de la fila " +
+      rowNumber +
+      " debe ser una URL HTTPS válida, un nombre terminado en .jpg, .jpeg, " +
+      ".png o .webp, o estar vacía."
+  );
+}
+
+function isValidHttpsUrl_(value) {
+  var match = value.match(
+    /^https:\/\/(\[[0-9a-f:.]+\]|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?))*)(?::(\d+))?(?:[/?#][^\s]*)?$/i
+  );
+  if (!match) {
+    return false;
+  }
+
+  return match[2] === undefined || Number(match[2]) <= 65535;
 }
 
 function isBlankRow_(row) {

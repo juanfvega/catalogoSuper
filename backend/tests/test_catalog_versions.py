@@ -115,7 +115,7 @@ class CatalogVersionApiTests(unittest.TestCase):
             ("categoria", "AB"),
             ("precio", 0),
             ("stock", -1),
-            ("imagen", "foto.JPG"),
+            ("imagen", "foto.gif"),
             ("vigente", "SI"),
         )
 
@@ -164,6 +164,96 @@ class CatalogVersionApiTests(unittest.TestCase):
             any(error["row"] == 3 and error["field"] == "stock" for error in errors)
         )
         self.assertIsNone(get_published_catalog(self.database_path))
+
+    def test_import_rejects_invalid_image_with_sheet_row_without_publishing(self) -> None:
+        token = "test-import-token"
+        products = [
+            self.sample_product(),
+            self.sample_product(
+                codigo="PROD-002",
+                imagen="http://example.com/product.jpg",
+            ),
+        ]
+
+        with patch.dict(os.environ, {"IMPORT_API_TOKEN": token}):
+            response = self.client.post(
+                "/imports",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"productos": products},
+            )
+
+        self.assertEqual(response.status_code, 422)
+        errors = response.json()["detail"]["errors"]
+        self.assertNotIn("operation_id", response.json())
+        self.assertTrue(
+            any(error["row"] == 3 and error["field"] == "imagen" for error in errors)
+        )
+        self.assertIsNone(get_published_catalog(self.database_path))
+
+    def test_import_publishes_case_insensitive_image_filenames(self) -> None:
+        token = "test-import-token"
+        products = [
+            self.sample_product(imagen="Foto-Producto.JPEG", vigente=False),
+        ]
+
+        with patch.dict(os.environ, {"IMPORT_API_TOKEN": token}):
+            response = self.client.post(
+                "/imports",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"productos": products},
+            )
+
+        self.assertEqual(response.status_code, 202)
+        published = self.client.get("/catalog").json()
+        self.assertEqual(published["products"][0]["imagen"], "Foto-Producto.JPEG")
+        self.assertIs(published["products"][0]["vigente"], False)
+
+    def test_import_publishes_three_valid_products(self) -> None:
+        token = "test-import-token"
+        products = [
+            self.sample_product(imagen=None, vigente=True),
+            self.sample_product(
+                codigo="PROD-002",
+                nombre="Mermelada de frutilla",
+                imagen="https://images.example.com/product-002.png",
+                vigente=False,
+            ),
+            self.sample_product(
+                codigo="PROD-003",
+                nombre="Galletas de avena",
+                imagen="Producto-003.WEBP",
+                vigente=True,
+            ),
+        ]
+
+        with patch.dict(os.environ, {"IMPORT_API_TOKEN": token}):
+            response = self.client.post(
+                "/imports",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"productos": products},
+            )
+            operation = self.client.get(
+                f"/imports/{response.json()['operation_id']}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(operation.status_code, 200)
+        self.assertEqual(operation.json()["status"], "published")
+        published = self.client.get("/catalog").json()["products"]
+        self.assertEqual(len(published), 3)
+        self.assertEqual(
+            [product["imagen"] for product in published],
+            [
+                None,
+                "https://images.example.com/product-002.png",
+                "Producto-003.WEBP",
+            ],
+        )
+        self.assertEqual(
+            [product["vigente"] for product in published],
+            [True, False, True],
+        )
 
     def test_duplicate_import_codes_report_each_sheet_row(self) -> None:
         token = "test-import-token"
@@ -294,6 +384,7 @@ class CatalogVersionApiTests(unittest.TestCase):
     def test_supported_images_and_blank_image_are_accepted(self) -> None:
         image_values = (
             ("prod-001.jpg", "prod-001.jpg"),
+            ("Foto-Producto.JPEG", "Foto-Producto.JPEG"),
             (
                 "https://example.com/products/prod-001.png",
                 "https://example.com/products/prod-001.png",

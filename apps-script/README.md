@@ -9,12 +9,15 @@ recibe; ese acuse no confirma que el catálogo ya esté publicado.
 1. Crea un proyecto de Apps Script vinculado a la hoja o copia `Import.gs` en
    un proyecto existente.
 2. La primera fila debe contener los encabezados exactos `codigo`, `nombre`,
-   `categoria`, `precio`, `stock` y `vigente`. `imagen` es opcional; las
-   imágenes informadas deben ser URLs HTTPS. Las columnas adicionales se
-   ignoran.
+   `categoria`, `precio`, `stock` y `vigente`. `imagen` es opcional; puede
+   contener una URL HTTPS válida o un nombre de archivo terminado en `.jpg`,
+   `.jpeg`, `.png` o `.webp`. Los nombres admiten mayúsculas y minúsculas,
+   empiezan con una letra o número y solo usan caracteres alfanuméricos, punto,
+   guion o guion bajo; las columnas adicionales se ignoran.
 3. Mantén los códigos como texto en Sheets para preservar guiones y ceros
-   iniciales. `precio` debe ser numérico, `stock` un entero y `vigente` un
-   valor booleano de Sheets.
+   iniciales. `precio` debe ser numérico, `stock` un entero y `vigente` debe
+   decir `SI` o `NO` (se ignoran espacios alrededor y mayúsculas/minúsculas).
+   Por ejemplo, ` si ` se convierte en `true` y `no` en `false`.
 4. En **Configuración del proyecto → Propiedades del script**, agrega:
    - `IMPORT_API_URL`: URL completa HTTPS del endpoint, terminada en `/imports`
      (por ejemplo, `https://api.example.com/imports`).
@@ -38,9 +41,13 @@ manual del operador.
 
 El script lee todos los valores de la hoja activa, ignora filas vacías al final
 y detiene el envío si hay filas vacías entre productos para que los números de
-fila de los errores coincidan con Sheets. Los valores se envían bajo `productos`
-con los nombres del contrato. `imagen` vacío se envía como `null`; una URL
-informada se conserva como referencia y no se descarga ni se sube el archivo.
+fila de los errores coincidan con Sheets. Antes de enviar el snapshot, valida
+cada fila: `vigente` debe ser `SI` o `NO`, e `imagen` debe estar vacía, ser una
+URL HTTPS válida o un nombre de archivo permitido. Ante un valor inválido, se
+indica el número de fila y no se envía el snapshot. Los valores se envían bajo
+`productos` con los nombres del contrato. `vigente` se envía como booleano JSON;
+`imagen` vacío se envía como `null`, y una referencia informada se conserva sin
+descargar ni subir el archivo.
 
 Un HTTP `202` con `operation_id` y estado `received` se muestra como acuse de
 recepción. Errores HTTP, configuración incompleta, encabezados inválidos y
@@ -58,3 +65,24 @@ Prueba primero contra un entorno de staging:
 3. Revisa los registros de ejecución y confirma que no contienen el token.
 
 No uses una fila inválida en producción para esta prueba.
+
+## Comprobación en staging de la plantilla
+
+Usa una copia de staging de la hoja con las tres filas válidas de ejemplo y
+códigos únicos que no se hayan usado antes en ese entorno. Ejecuta **Importar
+catálogo → Enviar snapshot completo** y confirma lo siguiente:
+
+1. La importación termina sin error y muestra el identificador de operación.
+2. Consulta `GET /imports/{operation_id}` en el endpoint de staging con el
+   mismo bearer token. El resultado debe tener estado `published` y un
+   `version_id`; el toast `received` por sí solo no confirma la publicación.
+3. Consulta el catálogo publicado y confirma que contiene los tres productos,
+   con `vigente` booleano y las referencias `imagen` esperadas (`null`, URL o
+   nombre de archivo). La importación solo envía el snapshot a `/imports`; no
+   llama a la ruta de carga de archivos.
+
+No pegues tokens en la hoja ni en comandos que queden guardados en el historial.
+Para ejecutar las pruebas locales del validador del Apps Script, usa
+`node apps-script/tests/Import.test.js` desde la raíz del repositorio;
+las pruebas del backend se ejecutan desde `backend/` con
+`uv run python -m unittest`.

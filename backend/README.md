@@ -50,9 +50,9 @@ se conservan como instantáneas completas. Cada producto requiere `codigo`
 (SKU de 3–20 caracteres A-Z, 0-9 o `-`), `nombre` (3–100 caracteres),
 `categoria` (3–50 caracteres), `precio` mayor que cero, `stock` entero no
 negativo y `vigente` booleano. `imagen` es opcional; si se informa, debe ser un
-nombre de archivo permitido en minúsculas o una URL HTTPS válida. Una imagen
-vacía se almacena como omitida; no se asigna un recurso predeterminado hasta que
-se defina.
+nombre de archivo permitido (sin distinguir mayúsculas/minúsculas) o una URL
+HTTPS válida. Una imagen vacía se almacena como omitida; no se asigna un recurso
+predeterminado hasta que se defina.
 
 Ejemplo:
 

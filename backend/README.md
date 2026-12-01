@@ -109,6 +109,8 @@ Respuesta:
     }
   ]
 }
+```
+
 ## Imágenes de productos
 
 La integración puede guardar una imagen con `POST /products/{codigo}/image`,
@@ -222,3 +224,81 @@ solicitudes externas y envío de correo al ejecutar la función por primera vez.
 variable ni cambia su configuración según su valor; definirla por sí sola no
 altera el comportamiento del servicio. No se debe incluir su valor ni otros
 detalles de configuración en la respuesta del health check.
+
+## Desplegar en Vercel
+
+Vercel ejecuta FastAPI como una Function y asigna una URL HTTPS estable al
+proyecto. El directorio raíz del proyecto Vercel debe ser `backend/`; su
+`pyproject.toml` define `backend.main:app` como entrypoint y
+`.python-version` selecciona Python 3.12. La función es sin estado: no uses
+SQLite ni el directorio local de imágenes como almacenamiento de producción.
+
+### Crear y conectar almacenamiento
+
+1. Crea una base PostgreSQL en Neon y copia su connection string de producción
+   (preferiblemente la URL pooled).
+2. Crea un Vercel Blob store **público** y conéctalo al proyecto. El SDK de
+   Python usa la conexión OIDC de Vercel; también admite
+   `BLOB_READ_WRITE_TOKEN`.
+3. En **Vercel → Project → Settings → Environment Variables**, agrega los
+   secretos para Production:
+
+   | Variable | Contenido |
+   | --- | --- |
+   | `DATABASE_URL` | Connection string de Neon |
+   | `IMPORT_API_TOKEN` | Token bearer aleatorio y exclusivo para importar |
+   | `CORS_ALLOWED_ORIGINS` | Orígenes web exactos separados por coma |
+   | `BLOB_READ_WRITE_TOKEN` | Solo si no se conecta Blob con OIDC |
+
+   No guardes estos valores en el repositorio, archivos `.env` versionados,
+   logs ni solicitudes de soporte. Configura el mismo `IMPORT_API_TOKEN` en
+   **Propiedades del script** de Apps Script. No definas
+   `CATALOG_DATABASE_PATH` ni `PRODUCT_IMAGE_STORAGE_PATH` en producción.
+
+### Publicar y actualizar
+
+1. Importa el repositorio en Vercel y configura **Root Directory** como
+   `backend/`. Conecta Neon y Blob al entorno Production.
+2. Define `CORS_ALLOWED_ORIGINS` con el origen HTTPS exacto de la web, por
+   ejemplo `https://catalogo.example.com` (sin `/` final). No uses `*` ni
+   comodines `*.vercel.app`; las previews no quedan autorizadas salvo que se
+   agreguen explícitamente.
+3. Despliega desde la rama de producción conectada o desde `backend/` con
+   Vercel CLI (`vercel deploy --prod`). Vercel muestra el dominio permanente
+   del proyecto; usa esa URL como base de `IMPORT_API_URL` en Apps Script y
+   como `CATALOG_API_BASE_URL` en el frontend.
+4. Después de cambiar variables de entorno, vuelve a desplegar para que la
+   Function las reciba. Los siguientes despliegues de la rama de producción
+   actualizan la API y mantienen el mismo dominio.
+
+### Comprobación y recuperación
+
+- Comprueba `GET https://<dominio-del-proyecto>/` y espera HTTP `200` con
+  `{"status":"ok"}`. La respuesta no revela configuración.
+- Comprueba `GET /catalog` desde la web autorizada y desde otro origen:
+  únicamente el primero debe incluir `Access-Control-Allow-Origin`.
+- Comprueba que `/imports` devuelve `401` sin token o con uno incorrecto y
+  `202` con el token correcto y un snapshot válido. No uses el token en la URL.
+- Publica el catálogo y carga una imagen de prueba; luego despliega una nueva
+  versión y confirma que ambos siguen disponibles. Catálogo y operaciones se
+  guardan en Neon; las imágenes en Blob.
+- Si una actualización rompe la API, vuelve a una deployment anterior desde
+  **Vercel → Deployments**. No borres ni recrees la base o el Blob store al
+  revertir código.
+- Habilita y revisa los respaldos/PITR de Neon según el plan de la cuenta.
+  Para exportar manualmente la base, usa:
+
+  ```bash
+  pg_dump --format=custom --file=backup.dump "$DATABASE_URL"
+  ```
+
+  Restaura únicamente en la base destino prevista mediante el flujo de restore
+  de Neon o `pg_restore`; verifica el destino antes de reemplazar datos.
+- El respaldo de PostgreSQL no incluye imágenes. Mantén un respaldo separado
+  del contenido del Blob store y sus rutas `products/<CODIGO>`; restaura los
+  objetos en el mismo store público para conservar `/images/<CODIGO>`.
+
+El origen web autorizado no está definido todavía. Hasta configurarlo como
+`CORS_ALLOWED_ORIGINS`, el backend no habilita lectura cross-origin; el proxy
+del frontend documentado en [`../frontend/README.md`](../frontend/README.md)
+continúa funcionando sin CORS porque consulta la API desde el servidor Next.js.

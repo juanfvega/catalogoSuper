@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -117,6 +118,55 @@ class ProductImageApiTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 422)
+
+    def test_blob_storage_keeps_stable_image_routes(self) -> None:
+        contents = self.png_image()
+        blob_result = SimpleNamespace(
+            body=contents,
+            metadata=SimpleNamespace(content_type="image/png"),
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "BLOB_READ_WRITE_TOKEN": "test-blob-token",
+                    "PRODUCT_IMAGE_STORAGE_PATH": str(self.image_directory),
+                },
+            ),
+            patch("vercel.blob.sync.put_blob") as put_blob,
+            patch("vercel.blob.sync.head_blob") as head_blob,
+            patch("vercel.blob.sync.get_blob", return_value=blob_result),
+        ):
+            upload_response = self.upload(contents)
+            image_response = self.client.get("/images/PROD-001")
+            catalog_response = self.client.post(
+                "/catalog/versions",
+                json={
+                    "products": [
+                        {
+                            "codigo": "PROD-001",
+                            "nombre": "Alfajor de Dulce de Leche x6",
+                            "categoria": "Panadería y Pastelería",
+                            "precio": 6500,
+                            "stock": 24,
+                            "vigente": True,
+                        }
+                    ]
+                },
+            )
+
+        self.assertEqual(upload_response.status_code, 201)
+        self.assertEqual(upload_response.json()["imagen"], "/images/PROD-001")
+        self.assertEqual(image_response.status_code, 200)
+        self.assertEqual(image_response.content, contents)
+        self.assertEqual(image_response.headers["content-type"], "image/png")
+        self.assertEqual(
+            catalog_response.json()["products"][0]["imagen"],
+            "/images/PROD-001",
+        )
+        put_blob.assert_called_once()
+        self.assertTrue(head_blob.called)
+        self.assertFalse((self.image_directory / "PROD-001").exists())
 
     def test_catalog_rejects_an_image_reference_for_a_different_product(self) -> None:
         response = self.client.post(

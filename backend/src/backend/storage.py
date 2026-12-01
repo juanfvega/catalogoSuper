@@ -11,6 +11,15 @@ from backend.models import CatalogVersionRead, ImportOperationRead, Product
 _DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "catalog.db"
 
 
+def _use_postgres(database_path: str | Path | None) -> bool:
+    if database_path is not None:
+        return False
+    database_url = os.environ.get("DATABASE_URL")
+    if os.environ.get("VERCEL") == "1" and not database_url:
+        raise RuntimeError("DATABASE_URL is required in the Vercel deployment")
+    return bool(database_url)
+
+
 def _database_path(database_path: str | Path | None = None) -> Path:
     if database_path is not None:
         return Path(database_path)
@@ -100,6 +109,11 @@ def _version_from_row(
 def create_and_publish_catalog(
     products: list[Product], database_path: str | Path | None = None
 ) -> CatalogVersionRead:
+    if _use_postgres(database_path):
+        from backend.postgres_storage import create_and_publish_catalog as publish
+
+        return publish(products)
+
     with closing(_connect(database_path)) as connection:
         _initialize_schema(connection)
         with connection:
@@ -150,6 +164,11 @@ def create_and_publish_catalog(
 def get_published_catalog(
     database_path: str | Path | None = None,
 ) -> CatalogVersionRead | None:
+    if _use_postgres(database_path):
+        from backend.postgres_storage import get_published_catalog
+
+        return get_published_catalog()
+
     with closing(_connect(database_path)) as connection:
         _initialize_schema(connection)
         version_row = connection.execute(
@@ -169,6 +188,11 @@ def get_published_catalog(
 def get_catalog_version(
     version_id: int, database_path: str | Path | None = None
 ) -> CatalogVersionRead | None:
+    if _use_postgres(database_path):
+        from backend.postgres_storage import get_catalog_version
+
+        return get_catalog_version(version_id)
+
     with closing(_connect(database_path)) as connection:
         _initialize_schema(connection)
         version_row = connection.execute(
@@ -183,6 +207,12 @@ def get_catalog_version(
 def create_import_operation(
     operation_id: UUID, database_path: str | Path | None = None
 ) -> None:
+    if _use_postgres(database_path):
+        from backend.postgres_storage import create_import_operation
+
+        create_import_operation(operation_id)
+        return
+
     with closing(_connect(database_path)) as connection:
         _initialize_schema(connection)
         with connection:
@@ -200,6 +230,12 @@ def complete_import_operation(
     version_id: int,
     database_path: str | Path | None = None,
 ) -> None:
+    if _use_postgres(database_path):
+        from backend.postgres_storage import complete_import_operation
+
+        complete_import_operation(operation_id, version_id)
+        return
+
     with closing(_connect(database_path)) as connection:
         _initialize_schema(connection)
         with connection:
@@ -220,6 +256,12 @@ def fail_import_operation(
     message: str,
     database_path: str | Path | None = None,
 ) -> None:
+    if _use_postgres(database_path):
+        from backend.postgres_storage import fail_import_operation
+
+        fail_import_operation(operation_id, message)
+        return
+
     with closing(_connect(database_path)) as connection:
         _initialize_schema(connection)
         with connection:
@@ -238,6 +280,11 @@ def fail_import_operation(
 def get_import_operation(
     operation_id: UUID, database_path: str | Path | None = None
 ) -> ImportOperationRead | None:
+    if _use_postgres(database_path):
+        from backend.postgres_storage import get_import_operation
+
+        return get_import_operation(operation_id)
+
     with closing(_connect(database_path)) as connection:
         _initialize_schema(connection)
         row = connection.execute(

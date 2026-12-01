@@ -49,6 +49,22 @@ def _image_path(codigo: str) -> Path:
     return _image_directory() / codigo
 
 
+def _uses_blob_storage() -> bool:
+    return os.environ.get("VERCEL") == "1" or any(
+        os.environ.get(name)
+        for name in (
+            "BLOB_READ_WRITE_TOKEN",
+            "VERCEL_BLOB_READ_WRITE_TOKEN",
+            "BLOB_STORE_ID",
+        )
+    )
+
+
+def _blob_path(codigo: str) -> str:
+    _validate_product_code(codigo)
+    return f"products/{codigo}"
+
+
 def _validate_image(contents: bytes) -> str:
     if len(contents) > MAX_IMAGE_SIZE_BYTES:
         raise ProductImageTooLarge
@@ -81,6 +97,19 @@ def _validate_image(contents: bytes) -> str:
 
 def store_product_image(codigo: str, contents: bytes) -> str:
     image_format = _validate_image(contents)
+    if _uses_blob_storage():
+        from vercel import blob
+
+        blob.sync.put_blob(
+            _blob_path(codigo),
+            contents,
+            access="public",
+            add_random_suffix=False,
+            allow_overwrite=True,
+            content_type=_SUPPORTED_IMAGE_TYPES[image_format],
+        )
+        return product_image_reference(codigo)
+
     destination = _image_path(codigo)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -104,10 +133,29 @@ def store_product_image(codigo: str, contents: bytes) -> str:
 
 
 def has_product_image(codigo: str) -> bool:
+    if _uses_blob_storage():
+        from vercel import blob
+
+        try:
+            blob.sync.head_blob(_blob_path(codigo))
+        except blob.sync.BlobNotFoundError:
+            return False
+        return True
+
     return _image_path(codigo).is_file()
 
 
-def get_product_image(codigo: str) -> tuple[Path, str]:
+def get_product_image(codigo: str) -> tuple[Path | bytes, str]:
+    if _uses_blob_storage():
+        from vercel import blob
+
+        try:
+            result = blob.sync.get_blob(_blob_path(codigo), access="public")
+        except blob.sync.BlobNotFoundError as error:
+            raise FileNotFoundError(codigo) from error
+        image_format = _validate_image(result.body)
+        return result.body, _SUPPORTED_IMAGE_TYPES[image_format]
+
     path = _image_path(codigo)
     try:
         with Image.open(path) as image:

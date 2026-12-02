@@ -1,12 +1,14 @@
 # Catálogo web
 
-Frontend público construido con Next.js. Lee los productos publicados desde
-`GET /catalog`; no accede a Google Sheets ni necesita el token de importación.
+Frontend público construido con Next.js. El servidor de Next.js consulta el
+catálogo publicado mediante el Web App de Apps Script; el navegador solo solicita
+la ruta local `/api/catalog`.
 
 ## Requisitos
 
 - Node.js 20.9 o superior.
-- La API del catálogo disponible en una URL accesible desde el servidor Next.js.
+- El Web App de Apps Script desplegado como aplicación web y accesible desde el
+  servidor Next.js.
 
 ## Ejecutar localmente
 
@@ -17,14 +19,15 @@ npm install
 cp .env.example .env.local
 ```
 
-Edita `.env.local` y define `CATALOG_API_BASE_URL` con la URL base de la API.
-Por ejemplo, `http://localhost:8000`. Luego inicia el frontend:
+Edita `.env.local` y define `APPS_SCRIPT_CATALOG_URL` con la URL completa del Web
+App de Apps Script (terminada en `/exec`). Luego inicia el frontend:
 
 ```bash
 npm run dev
 ```
 
-Visita <http://localhost:3000>. Para producción:
+Visita <http://localhost:3000>. Las pruebas de la ruta se ejecutan con
+`npm test`. Para producción:
 
 ```bash
 npm run build
@@ -34,23 +37,23 @@ npm run start
 ## Publicar
 
 Despliega este directorio como una aplicación Next.js en Vercel, Render u otro
-proveedor que ejecute el servidor Next.js. Configura `CATALOG_API_BASE_URL` como
-variable de entorno **del servidor** en el entorno de despliegue (por ejemplo,
-`https://api.example.com`) y vuelve a desplegar. No uses el prefijo
-`NEXT_PUBLIC_`: la URL se consume en las rutas proxy del servidor y no se
-incluye en el JavaScript del navegador. La app no requiere un token para leer
-el catálogo.
+proveedor que ejecute el servidor Next.js. Configura `APPS_SCRIPT_CATALOG_URL`
+como variable de entorno **del servidor** con la URL completa del Web App (por
+ejemplo, `https://script.google.com/macros/s/DEPLOYMENT_ID/exec`). No uses el
+prefijo `NEXT_PUBLIC_`: la ruta se consume exclusivamente en el servidor y la
+URL no se incluye en el JavaScript del navegador.
 
-El navegador solicita `/api/catalog` al mismo origen; el servidor Next.js hace
-la solicitud a `GET /catalog`. Las referencias de imagen `/images/CODIGO`
-también se sirven mediante un proxy de Next.js. Esto evita requerir CORS en la
-API. Si el proveedor aplica reglas de red saliente, permite desde el servidor
-Next.js conexiones HTTPS a la API configurada.
+El navegador solicita `/api/catalog` al mismo origen; el servidor Next.js
+consulta Apps Script y devuelve el catálogo con el formato `{ "products": [] }`.
+Un `404` significa que el catálogo aún no está publicado. Los errores HTTP,
+respuestas JSON inválidas y fallos de conexión se devuelven como errores
+identificables, no como una lista vacía. La aplicación no requiere FastAPI ni
+Neon para servir el catálogo.
 
-Las imágenes HTTPS absolutas se cargan directamente. Las referencias de imagen
-que no sean una URL HTTPS ni una ruta pública `/images/CODIGO` se presentan con
-un marcador porque el contrato no proporciona una ruta pública para resolver
-nombres de archivo sueltos.
+Las imágenes HTTPS absolutas se cargan directamente desde el navegador. Otras
+referencias de imagen, incluidos nombres de archivo, se presentan con un
+marcador de imagen no disponible. El frontend no utiliza un proxy de imágenes
+ni depende de FastAPI o Neon.
 
 ## Datos temporales del menú
 

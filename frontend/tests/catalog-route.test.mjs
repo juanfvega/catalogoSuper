@@ -34,6 +34,44 @@ test("returns the catalog from Apps Script in the agreed format", async () => {
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
+test("fetches updated catalog data on each request", async () => {
+  process.env.APPS_SCRIPT_CATALOG_URL = "https://script.google.com/test";
+  const catalogs = [
+    {
+      products: [
+        {
+          codigo: "PROD-001",
+          precio: 6500,
+          imagen_url: "https://images.example.com/product.png",
+          vigente: true,
+        },
+      ],
+    },
+    {
+      products: [
+        {
+          codigo: "PROD-001",
+          precio: 7000,
+          imagen_url: "https://images.example.com/product.png",
+          vigente: false,
+        },
+      ],
+    },
+  ];
+  let fetchCount = 0;
+  globalThis.fetch = async (_url, options) => {
+    assert.equal(options.cache, "no-store");
+    return Response.json(catalogs[fetchCount++]);
+  };
+
+  const firstResponse = await GET();
+  const secondResponse = await GET();
+
+  assert.equal(fetchCount, 2);
+  assert.equal((await firstResponse.json()).products[0].precio, 6500);
+  assert.deepEqual((await secondResponse.json()).products, catalogs[1].products);
+});
+
 test("preserves the unpublished catalog 404", async () => {
   process.env.APPS_SCRIPT_CATALOG_URL = "https://script.google.com/test";
   globalThis.fetch = async () => new Response(null, { status: 404 });

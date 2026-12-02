@@ -32,10 +32,6 @@ function getProductImage(product) {
     return image;
   }
 
-  if (/^\/images\/[A-Z0-9-]{3,20}$/.test(image) && image === `/images/${product.codigo}`) {
-    return `/api/images/${product.codigo}`;
-  }
-
   return null;
 }
 

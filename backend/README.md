@@ -49,7 +49,7 @@ versión incremental y la publica en una transacción. Las versiones anteriores
 se conservan como instantáneas completas. Cada producto requiere `codigo`
 (SKU de 3–20 caracteres A-Z, 0-9 o `-`), `nombre` (3–100 caracteres),
 `categoria` (3–50 caracteres), `precio` mayor que cero, `stock` entero no
-negativo y `vigente` booleano. `imagen` es opcional; si se informa, debe ser un
+negativo y `vigente` booleano. `imagen_url` es opcional; si se informa, debe ser un
 nombre de archivo permitido (sin distinguir mayúsculas/minúsculas) o una URL
 HTTPS válida. Una imagen vacía se almacena como omitida; no se asigna un recurso
 predeterminado hasta que se defina.
@@ -66,7 +66,7 @@ curl -X POST http://localhost:8000/catalog/versions \
       "categoria": "Panadería y Pastelería",
       "precio": 6500.00,
       "stock": 24,
-      "imagen": "prod-001.jpg",
+      "imagen_url": "prod-001.jpg",
       "vigente": true
     }]
   }'
@@ -80,7 +80,7 @@ duplicados dentro de la misma versión) responden con HTTP `422`.
 
 `GET /catalog` no requiere autenticación y devuelve la versión actualmente
 publicada con todos sus productos y los campos del contrato (`codigo`, `nombre`,
-`categoria`, `precio`, `stock`, `imagen` y `vigente`). El valor de `imagen` se
+`categoria`, `precio`, `stock`, `imagen_url` y `vigente`). El valor de `imagen_url` se
 devuelve tal como fue almacenado: puede ser un nombre de archivo o una URL
 HTTPS. Si todavía no hay una versión publicada, la ruta responde HTTP `404`.
 FastAPI publica el contrato de respuesta en OpenAPI.
@@ -104,7 +104,7 @@ Respuesta:
       "categoria": "Panadería y Pastelería",
       "precio": "6500.0",
       "stock": 24,
-      "imagen": "prod-001.jpg",
+      "imagen_url": "prod-001.jpg",
       "vigente": true
     }
   ]
@@ -118,9 +118,10 @@ usando `multipart/form-data` con el campo `image` y el mismo bearer token
 configurado en `IMPORT_API_TOKEN`. Se aceptan JPEG, PNG y WebP de hasta 10 MiB.
 El nombre enviado por el cliente no se utiliza como ruta. La respuesta incluye
 una referencia estable como `/images/PROD-001`; `GET /images/{codigo}` sirve
-esa imagen públicamente, sin autenticación. Cuando el catálogo publica el
-producto con ese código, su campo `imagen` usa esta referencia estable en lugar
-de un enlace externo.
+esa imagen públicamente, sin autenticación. La publicación del catálogo no
+consulta las imágenes cargadas ni reemplaza `imagen_url`; la hoja conserva la
+referencia que proporciona. Para usar explícitamente una imagen cargada, define
+`imagen_url` como `/images/<CODIGO>` en los datos del producto.
 
 Por defecto, los archivos se guardan en `backend/data/product-images`. Para
 usar un volumen persistente, define `PRODUCT_IMAGE_STORAGE_PATH` con el
@@ -173,7 +174,7 @@ curl -X POST http://localhost:8000/imports \
       "categoria": "Panadería y Pastelería",
       "precio": 6500.00,
       "stock": 24,
-      "imagen": "prod-001.jpg",
+      "imagen_url": "prod-001.jpg",
       "vigente": true
     }]
   }'

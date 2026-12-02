@@ -52,7 +52,7 @@ class ProductImageApiTests(unittest.TestCase):
             files={"image": ("product.jpg", contents, "image/jpeg")},
         )
 
-    def test_uploaded_image_has_stable_reference_and_overrides_private_url(self) -> None:
+    def test_uploaded_image_does_not_override_catalog_image_url(self) -> None:
         contents = self.png_image()
         upload_response = self.upload(contents)
 
@@ -77,7 +77,7 @@ class ProductImageApiTests(unittest.TestCase):
                         "categoria": "Panadería y Pastelería",
                         "precio": 6500,
                         "stock": 24,
-                        "imagen": "https://onedrive.example/private-temporary-link",
+                        "imagen_url": "https://images.example.com/product.jpg",
                         "vigente": True,
                     }
                 ]
@@ -85,8 +85,8 @@ class ProductImageApiTests(unittest.TestCase):
         )
         self.assertEqual(catalog_response.status_code, 201)
         self.assertEqual(
-            catalog_response.json()["products"][0]["imagen"],
-            "/images/PROD-001",
+            catalog_response.json()["products"][0]["imagen_url"],
+            "https://images.example.com/product.jpg",
         )
         self.assertTrue((self.image_directory / "PROD-001").is_file())
 
@@ -119,7 +119,7 @@ class ProductImageApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
 
-    def test_blob_storage_keeps_stable_image_routes(self) -> None:
+    def test_blob_storage_serves_uploads_without_catalog_lookup(self) -> None:
         contents = self.png_image()
         blob_result = SimpleNamespace(
             body=contents,
@@ -161,11 +161,11 @@ class ProductImageApiTests(unittest.TestCase):
         self.assertEqual(image_response.content, contents)
         self.assertEqual(image_response.headers["content-type"], "image/png")
         self.assertEqual(
-            catalog_response.json()["products"][0]["imagen"],
-            "/images/PROD-001",
+            catalog_response.json()["products"][0]["imagen_url"],
+            None,
         )
         put_blob.assert_called_once()
-        self.assertTrue(head_blob.called)
+        head_blob.assert_not_called()
         self.assertFalse((self.image_directory / "PROD-001").exists())
 
     def test_vercel_without_blob_skips_image_lookup_and_rejects_uploads_clearly(self) -> None:
@@ -198,7 +198,7 @@ class ProductImageApiTests(unittest.TestCase):
                         "categoria": "Panadería y Pastelería",
                         "precio": 6500,
                         "stock": 24,
-                        "imagen": "/images/PROD-002",
+                        "imagen_url": "/images/PROD-002",
                         "vigente": True,
                     }
                 ]

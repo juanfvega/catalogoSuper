@@ -95,7 +95,7 @@ function buildImportSnapshot_(values) {
   var columnIndexes = {};
 
   headers.forEach(function (header, index) {
-    if (header === "imagen" || requiredHeaders.indexOf(header) !== -1) {
+    if (header === "imagen_url" || requiredHeaders.indexOf(header) !== -1) {
       if (Object.prototype.hasOwnProperty.call(columnIndexes, header)) {
         throw new Error("La columna " + header + " aparece más de una vez.");
       }
@@ -130,9 +130,9 @@ function buildImportSnapshot_(values) {
     }
 
     var sheetRow = rowIndex + 1;
-    var image = normalizeImageReference_(
-      Object.prototype.hasOwnProperty.call(columnIndexes, "imagen")
-        ? row[columnIndexes.imagen]
+    var imageUrl = normalizeImageReference_(
+      Object.prototype.hasOwnProperty.call(columnIndexes, "imagen_url")
+        ? row[columnIndexes.imagen_url]
         : null,
       sheetRow
     );
@@ -144,7 +144,7 @@ function buildImportSnapshot_(values) {
       categoria: sheetText_(row[columnIndexes.categoria]),
       precio: row[columnIndexes.precio],
       stock: row[columnIndexes.stock],
-      imagen: image,
+      imagen_url: imageUrl,
       vigente: vigente,
     });
   }
@@ -185,7 +185,7 @@ function normalizeImageReference_(value, rowNumber) {
   }
 
   throw new Error(
-    "La imagen de la fila " +
+    "imagen_url de la fila " +
       rowNumber +
       " debe ser una URL HTTPS válida, un nombre terminado en .jpg, .jpeg, " +
       ".png o .webp, o estar vacía."

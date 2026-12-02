@@ -41,7 +41,7 @@ class ImportEndpointTests(unittest.TestCase):
                     "categoria": "Almacén",
                     "precio": 6500.00,
                     "stock": 24,
-                    "imagen": "prod-001.jpg",
+                    "imagen_url": "prod-001.jpg",
                     "vigente": True,
                 }
             ]
@@ -131,7 +131,7 @@ class ImportEndpointTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "exact origins"):
                 create_app()
 
-    def test_import_with_https_image_url_does_not_require_blob_storage(self) -> None:
+    def test_import_keeps_external_image_url_without_inspecting_blob_storage(self) -> None:
         token = "test-import-token"
         image_url = "https://images.example.com/product.png"
         snapshot = {
@@ -142,7 +142,7 @@ class ImportEndpointTests(unittest.TestCase):
                     "categoria": "Panadería y Pastelería",
                     "precio": 6500,
                     "stock": 24,
-                    "imagen": image_url,
+                    "imagen_url": image_url,
                     "vigente": True,
                 }
             ]
@@ -154,12 +154,13 @@ class ImportEndpointTests(unittest.TestCase):
                     "VERCEL": "1",
                     "DATABASE_URL": "",
                     "IMPORT_API_TOKEN": token,
-                    "BLOB_READ_WRITE_TOKEN": "",
+                    "BLOB_READ_WRITE_TOKEN": "test-blob-token",
                     "VERCEL_BLOB_READ_WRITE_TOKEN": "",
                     "BLOB_STORE_ID": "",
                 },
             ),
             patch("backend.main.create_import_operation"),
+            patch("vercel.blob.sync.head_blob") as head_blob,
             patch(
                 "backend.main.create_and_publish_catalog",
                 return_value=SimpleNamespace(version_id=1),
@@ -174,4 +175,5 @@ class ImportEndpointTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 202)
         published_products = publish_catalog.call_args.args[0]
-        self.assertEqual(published_products[0].imagen, image_url)
+        self.assertEqual(published_products[0].imagen_url, image_url)
+        head_blob.assert_not_called()

@@ -24,8 +24,6 @@ from backend.image_storage import (
     ProductImageStorageNotConfigured,
     ProductImageTooLarge,
     get_product_image,
-    has_product_image,
-    product_image_reference,
     store_product_image,
 )
 from backend.models import (
@@ -210,15 +208,7 @@ def create_app(
             status_code=201,
         )
         def create_catalog_version(request: CatalogVersionCreate) -> CatalogVersionRead:
-            products = [
-                product.model_copy(
-                    update={"imagen": product_image_reference(product.codigo)}
-                )
-                if has_product_image(product.codigo)
-                else product
-                for product in request.products
-            ]
-            return create_and_publish_catalog(products)
+            return create_and_publish_catalog(request.products)
 
     @application.get("/images/{codigo}")
     def read_product_image(
@@ -259,14 +249,6 @@ def create_app(
         try:
             products = [
                 Product.model_validate(product) for product in snapshot.productos
-            ]
-            products = [
-                product.model_copy(
-                    update={"imagen": product_image_reference(product.codigo)}
-                )
-                if has_product_image(product.codigo)
-                else product
-                for product in products
             ]
             published = create_and_publish_catalog(products)
         except Exception:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { getProductImage } from "./product-image.js";
 
 const businessLinks = {
   instagram: "https://example.com/instagram",
@@ -20,19 +21,6 @@ const categoryIcons = [
 
 function getCategoryIcon(category) {
   return categoryIcons.find(({ match }) => match.test(category))?.icon ?? "🛍️";
-}
-
-function getProductImage(product) {
-  if (typeof product.imagen !== "string" || product.imagen.trim() === "") {
-    return null;
-  }
-
-  const image = product.imagen.trim();
-  if (/^https:\/\/\S+$/i.test(image)) {
-    return image;
-  }
-
-  return null;
 }
 
 function ProductCard({ product }) {

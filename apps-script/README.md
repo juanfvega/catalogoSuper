@@ -33,6 +33,34 @@ recibe; ese acuse no confirma que el catálogo ya esté publicado.
 No escribas el token en celdas, archivos del repositorio, registros ni código
 fuente. El endpoint debe ser accesible desde Apps Script por HTTPS.
 
+## Publicar una lectura anónima del catálogo
+
+El mismo proyecto ofrece `doGet` como Web App de solo lectura. Lee la pestaña
+activa del spreadsheet vinculado y responde `{"products":[...]}` con únicamente
+las filas cuyo `vigente` sea `true` o `SI`. Cada producto incluye solo los
+campos públicos `codigo`, `nombre`, `categoria`, `precio`, `stock`, `imagen` y
+`vigente`; las columnas adicionales se ignoran. El valor de `imagen` se
+devuelve tal como está en la hoja (URL HTTPS o nombre de archivo).
+
+Para desplegarlo:
+
+1. En Apps Script, selecciona **Implementar → Nueva implementación** y elige
+   **Aplicación web**.
+2. Configura **Ejecutar como** con tu cuenta (el propietario de la hoja) y
+   **Quién tiene acceso** como **Cualquier usuario** / **Anyone**, para permitir
+   consultas sin iniciar sesión. La disponibilidad de acceso anónimo puede
+   depender de las políticas de Google Workspace.
+3. Implementa y comparte la URL terminada en `/exec` como endpoint público de
+   lectura.
+4. No compartas la hoja ni concedas acceso de edición a quienes solo consultan
+   el endpoint. Limita los editores del proyecto de Apps Script al propietario
+   y a personas autorizadas; quienes pueden editar el script pueden cambiar lo
+   que expone.
+
+La implementación solo define `doGet` para el Web App y usa `getValues()` para
+leer la hoja; no define una ruta HTTP de escritura ni modifica celdas. La URL
+pública permite consultar el catálogo, no operar la hoja.
+
 ## Ejecutar una importación
 
 Después de terminar la edición y comprobar que el bloque de productos está

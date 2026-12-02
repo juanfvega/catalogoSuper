@@ -50,6 +50,38 @@ function createImporter(rows) {
   return { context, requests };
 }
 
+function createPublicCatalogEndpoint(rows) {
+  let writeCount = 0;
+  const context = {
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => ({
+        getActiveSheet: () => ({
+          getDataRange: () => ({
+            getValues: () => rows,
+            setValues: () => {
+              writeCount++;
+            },
+          }),
+        }),
+      }),
+    },
+    ContentService: {
+      MimeType: { JSON: "application/json" },
+      createTextOutput: (content) => ({
+        content,
+        setMimeType: (mimeType) => ({ content, mimeType }),
+      }),
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(importerSource, context);
+
+  return {
+    context,
+    getWriteCount: () => writeCount,
+  };
+}
+
 function runImport(rows) {
   const importer = createImporter(rows);
   importer.context.importCatalogSnapshot();
@@ -94,6 +126,60 @@ test("preserves checkbox values for vigente", () => {
 
   assert.equal(snapshot[0].vigente, true);
   assert.equal(snapshot[1].vigente, false);
+});
+
+test("public GET returns only published products as JSON", () => {
+  const endpoint = createPublicCatalogEndpoint([
+    [...headers, "costo_interno"],
+    [
+      ...productRow(
+        "PROD-001",
+        true,
+        "https://images.example.com/product.jpg",
+      ),
+      5,
+    ],
+    [...productRow("PROD-002", false, ""), 6],
+  ]);
+  const response = endpoint.context.doGet();
+  const catalog = JSON.parse(response.content);
+
+  assert.equal(response.mimeType, "application/json");
+  assert.deepEqual(
+    Array.from(catalog.products, (product) => product.codigo),
+    ["PROD-001"],
+  );
+  assert.equal(
+    catalog.products[0].imagen,
+    "https://images.example.com/product.jpg",
+  );
+  assert.deepEqual(Object.keys(catalog.products[0]), [
+    "codigo",
+    "nombre",
+    "categoria",
+    "precio",
+    "stock",
+    "imagen",
+    "vigente",
+  ]);
+  assert.equal(endpoint.getWriteCount(), 0);
+});
+
+test("public GET accepts SI/NO and never writes to the sheet", () => {
+  const endpoint = createPublicCatalogEndpoint([
+    headers,
+    productRow("PROD-001", "SI", ""),
+    productRow("PROD-002", "NO", ""),
+  ]);
+
+  const response = endpoint.context.doGet();
+  const catalog = JSON.parse(response.content);
+
+  assert.deepEqual(
+    Array.from(catalog.products, (product) => product.codigo),
+    ["PROD-001"],
+  );
+  assert.equal(endpoint.getWriteCount(), 0);
 });
 
 test("preserves HTTPS URLs and allowed image filename references", () => {

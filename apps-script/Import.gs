@@ -5,6 +5,19 @@ function onOpen() {
     .addToUi();
 }
 
+function doGet() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var products = buildImportSnapshot_(sheet.getDataRange().getValues()).filter(
+    function (product) {
+      return product.vigente;
+    }
+  );
+
+  return ContentService.createTextOutput(
+    JSON.stringify({ products: products })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
 function importCatalogSnapshot() {
   var properties = PropertiesService.getScriptProperties();
   var endpoint = properties.getProperty("IMPORT_API_URL");

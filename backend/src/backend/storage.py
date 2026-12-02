@@ -82,7 +82,7 @@ def _product_from_row(row: sqlite3.Row) -> Product:
         categoria=row["categoria"],
         precio=Decimal(row["precio"]),
         stock=row["stock"],
-        imagen=row["imagen"],
+        imagen_url=row["imagen"],
         vigente=bool(row["vigente"]),
     )
 
@@ -137,7 +137,7 @@ def create_and_publish_catalog(
                         product.categoria,
                         format(product.precio, "f"),
                         product.stock,
-                        product.imagen,
+                        product.imagen_url,
                         int(product.vigente),
                     )
                     for product in products

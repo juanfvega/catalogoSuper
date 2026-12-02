@@ -54,7 +54,7 @@ class CatalogVersionApiTests(unittest.TestCase):
         self.assertEqual(first_response.status_code, 201)
         first_version = first_response.json()
         self.assertEqual(first_version["version_id"], 1)
-        self.assertIsNone(first_version["products"][0]["imagen"])
+        self.assertIsNone(first_version["products"][0]["imagen_url"])
 
         second_response = self.client.post(
             "/catalog/versions",
@@ -78,7 +78,7 @@ class CatalogVersionApiTests(unittest.TestCase):
         self.assertEqual(previous.products[0].nombre, "Alfajor de Dulce de Leche x6")
 
     def test_get_catalog_returns_the_published_version_and_image_reference(self) -> None:
-        product = self.sample_product(imagen="prod-001.jpg", vigente=False)
+        product = self.sample_product(imagen_url="prod-001.jpg", vigente=False)
         published_response = self.client.post(
             "/catalog/versions",
             json={"products": [product]},
@@ -99,7 +99,7 @@ class CatalogVersionApiTests(unittest.TestCase):
                 "categoria": "Panadería y Pastelería",
                 "precio": "6500.0",
                 "stock": 24,
-                "imagen": "prod-001.jpg",
+                "imagen_url": "prod-001.jpg",
                 "vigente": False,
             },
         )
@@ -143,7 +143,7 @@ class CatalogVersionApiTests(unittest.TestCase):
             categoria="Panadería y Pastelería",
             precio=Decimal("6500"),
             stock=24,
-            imagen=None,
+            imagen_url=None,
             vigente=True,
         )
         connection = MagicMock(spec=["execute", "cursor"])
@@ -194,7 +194,8 @@ class CatalogVersionApiTests(unittest.TestCase):
             ("categoria", "AB"),
             ("precio", 0),
             ("stock", -1),
-            ("imagen", "foto.gif"),
+            ("imagen_url", "foto.gif"),
+            ("imagen", "https://images.example.com/legacy.jpg"),
             ("vigente", "SI"),
         )
 
@@ -250,7 +251,7 @@ class CatalogVersionApiTests(unittest.TestCase):
             self.sample_product(),
             self.sample_product(
                 codigo="PROD-002",
-                imagen="http://example.com/product.jpg",
+                imagen_url="http://example.com/product.jpg",
             ),
         ]
 
@@ -265,14 +266,14 @@ class CatalogVersionApiTests(unittest.TestCase):
         errors = response.json()["detail"]["errors"]
         self.assertNotIn("operation_id", response.json())
         self.assertTrue(
-            any(error["row"] == 3 and error["field"] == "imagen" for error in errors)
+            any(error["row"] == 3 and error["field"] == "imagen_url" for error in errors)
         )
         self.assertIsNone(get_published_catalog(self.database_path))
 
     def test_import_publishes_case_insensitive_image_filenames(self) -> None:
         token = "test-import-token"
         products = [
-            self.sample_product(imagen="Foto-Producto.JPEG", vigente=False),
+            self.sample_product(imagen_url="Foto-Producto.JPEG", vigente=False),
         ]
 
         with patch.dict(os.environ, {"IMPORT_API_TOKEN": token}):
@@ -284,23 +285,23 @@ class CatalogVersionApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 202)
         published = self.client.get("/catalog").json()
-        self.assertEqual(published["products"][0]["imagen"], "Foto-Producto.JPEG")
+        self.assertEqual(published["products"][0]["imagen_url"], "Foto-Producto.JPEG")
         self.assertIs(published["products"][0]["vigente"], False)
 
     def test_import_publishes_three_valid_products(self) -> None:
         token = "test-import-token"
         products = [
-            self.sample_product(imagen=None, vigente=True),
+            self.sample_product(imagen_url=None, vigente=True),
             self.sample_product(
                 codigo="PROD-002",
                 nombre="Mermelada de frutilla",
-                imagen="https://images.example.com/product-002.png",
+                imagen_url="https://images.example.com/product-002.png",
                 vigente=False,
             ),
             self.sample_product(
                 codigo="PROD-003",
                 nombre="Galletas de avena",
-                imagen="Producto-003.WEBP",
+                imagen_url="Producto-003.WEBP",
                 vigente=True,
             ),
         ]
@@ -322,7 +323,7 @@ class CatalogVersionApiTests(unittest.TestCase):
         published = self.client.get("/catalog").json()["products"]
         self.assertEqual(len(published), 3)
         self.assertEqual(
-            [product["imagen"] for product in published],
+            [product["imagen_url"] for product in published],
             [
                 None,
                 "https://images.example.com/product-002.png",
@@ -475,10 +476,10 @@ class CatalogVersionApiTests(unittest.TestCase):
             with self.subTest(image=image):
                 response = self.client.post(
                     "/catalog/versions",
-                    json={"products": [self.sample_product(imagen=image)]},
+                    json={"products": [self.sample_product(imagen_url=image)]},
                 )
                 self.assertEqual(response.status_code, 201)
-                self.assertEqual(response.json()["products"][0]["imagen"], expected)
+                self.assertEqual(response.json()["products"][0]["imagen_url"], expected)
 
     def test_health_check_remains_available(self) -> None:
         response = self.client.get("/")

@@ -41,7 +41,7 @@ class Product(BaseModel):
     categoria: str = Field(min_length=3, max_length=50)
     precio: Decimal = Field(gt=0, allow_inf_nan=False)
     stock: StrictInt = Field(ge=0)
-    imagen: str | None = None
+    imagen_url: str | None = None
     vigente: StrictBool
 
     @field_validator("nombre", "categoria", mode="before")
@@ -51,14 +51,14 @@ class Product(BaseModel):
             return value.strip()
         return value
 
-    @field_validator("imagen", mode="before")
+    @field_validator("imagen_url", mode="before")
     @classmethod
     def blank_image_is_omitted(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
         return value
 
-    @field_validator("imagen")
+    @field_validator("imagen_url")
     @classmethod
     def validate_image(cls, value: str | None) -> str | None:
         if value is None:
@@ -72,22 +72,25 @@ class Product(BaseModel):
         except ValidationError:
             if not _IMAGE_FILENAME.fullmatch(value):
                 raise ValueError(
-                    "imagen debe ser un nombre de archivo permitido en minúsculas o una URL HTTPS válida"
+                    "imagen_url debe ser un nombre de archivo permitido en minúsculas "
+                    "o una URL HTTPS válida"
                 )
             return value
 
         if image_url.scheme != "https":
-            raise ValueError("la URL de imagen debe usar HTTPS")
+            raise ValueError("imagen_url debe usar HTTPS")
         return str(image_url)
 
     @model_validator(mode="after")
     def image_reference_matches_product_code(self) -> "Product":
         if (
-            self.imagen is not None
-            and _IMAGE_PUBLIC_PATH.fullmatch(self.imagen)
-            and self.imagen != f"/images/{self.codigo}"
+            self.imagen_url is not None
+            and _IMAGE_PUBLIC_PATH.fullmatch(self.imagen_url)
+            and self.imagen_url != f"/images/{self.codigo}"
         ):
-            raise ValueError("la ruta de imagen debe corresponder al codigo del producto")
+            raise ValueError(
+                "la ruta de imagen_url debe corresponder al codigo del producto"
+            )
         return self
 
 

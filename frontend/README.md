@@ -50,10 +50,12 @@ respuestas JSON inválidas y fallos de conexión se devuelven como errores
 identificables, no como una lista vacía. La aplicación no requiere FastAPI ni
 Neon para servir el catálogo.
 
-Las imágenes HTTPS absolutas se cargan directamente desde el navegador. Otras
-referencias de imagen, incluidos nombres de archivo, se presentan con un
-marcador de imagen no disponible. El frontend no utiliza un proxy de imágenes
-ni depende de FastAPI o Neon.
+El catálogo usa `imagen_url` como referencia pública. Las URLs HTTPS absolutas
+se cargan directamente desde su origen en el navegador; si el valor está vacío
+o la imagen no carga, la card muestra un marcador sin afectar el resto del
+catálogo. Otras referencias, incluidos nombres de archivo, también muestran el
+marcador. El frontend no utiliza un proxy de imágenes ni depende de FastAPI o
+Neon.
 
 ## Datos temporales del menú
 

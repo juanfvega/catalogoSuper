@@ -95,11 +95,11 @@ const headers = [
   "precio",
   "stock",
   "vigente",
-  "imagen",
+  "imagen_url",
 ];
 
-function productRow(code, vigente, imagen) {
-  return [code, "Producto de prueba", "Categoría", 10, 2, vigente, imagen];
+function productRow(code, vigente, imagenUrl) {
+  return [code, "Producto de prueba", "Categoría", 10, 2, vigente, imagenUrl];
 }
 
 test("normalizes SI/NO and sends empty image as null", () => {
@@ -112,8 +112,8 @@ test("normalizes SI/NO and sends empty image as null", () => {
 
   assert.equal(snapshot[0].vigente, true);
   assert.equal(snapshot[1].vigente, false);
-  assert.equal(snapshot[0].imagen, null);
-  assert.equal(snapshot[1].imagen, null);
+  assert.equal(snapshot[0].imagen_url, null);
+  assert.equal(snapshot[1].imagen_url, null);
 });
 
 test("preserves checkbox values for vigente", () => {
@@ -150,7 +150,7 @@ test("public GET returns only published products as JSON", () => {
     ["PROD-001"],
   );
   assert.equal(
-    catalog.products[0].imagen,
+    catalog.products[0].imagen_url,
     "https://images.example.com/product.jpg",
   );
   assert.deepEqual(Object.keys(catalog.products[0]), [
@@ -159,7 +159,7 @@ test("public GET returns only published products as JSON", () => {
     "categoria",
     "precio",
     "stock",
-    "imagen",
+    "imagen_url",
     "vigente",
   ]);
   assert.equal(endpoint.getWriteCount(), 0);
@@ -198,7 +198,7 @@ test("preserves HTTPS URLs and allowed image filename references", () => {
   const snapshot = JSON.parse(requests[0].options.payload).productos;
 
   assert.deepEqual(
-    snapshot.map((product) => product.imagen),
+    snapshot.map((product) => product.imagen_url),
     references,
   );
 });
@@ -233,7 +233,7 @@ test("rejects invalid image references with the sheet row before sending", () =>
 
     assert.throws(
       () => importer.context.importCatalogSnapshot(),
-      /imagen de la fila 3 debe ser una URL HTTPS válida/,
+      /imagen_url de la fila 3 debe ser una URL HTTPS válida/,
     );
     assert.equal(importer.requests.length, 0);
   }

@@ -9,7 +9,7 @@ recibe; ese acuse no confirma que el catálogo ya esté publicado.
 1. Crea un proyecto de Apps Script vinculado a la hoja o copia `Import.gs` en
    un proyecto existente.
 2. La primera fila debe contener los encabezados exactos `codigo`, `nombre`,
-   `categoria`, `precio`, `stock` y `vigente`. `imagen` es opcional; puede
+   `categoria`, `precio`, `stock` y `vigente`. `imagen_url` es opcional; puede
    contener una URL HTTPS válida o un nombre de archivo terminado en `.jpg`,
    `.jpeg`, `.png` o `.webp`. Los nombres admiten mayúsculas y minúsculas,
    empiezan con una letra o número y solo usan caracteres alfanuméricos, punto,
@@ -38,8 +38,8 @@ fuente. El endpoint debe ser accesible desde Apps Script por HTTPS.
 El mismo proyecto ofrece `doGet` como Web App de solo lectura. Lee la pestaña
 activa del spreadsheet vinculado y responde `{"products":[...]}` con únicamente
 las filas cuyo `vigente` sea `true` o `SI`. Cada producto incluye solo los
-campos públicos `codigo`, `nombre`, `categoria`, `precio`, `stock`, `imagen` y
-`vigente`; las columnas adicionales se ignoran. El valor de `imagen` se
+campos públicos `codigo`, `nombre`, `categoria`, `precio`, `stock`, `imagen_url` y
+`vigente`; las columnas adicionales se ignoran. El valor de `imagen_url` se
 devuelve tal como está en la hoja (URL HTTPS o nombre de archivo).
 
 Para desplegarlo:
@@ -71,11 +71,11 @@ manual del operador.
 El script lee todos los valores de la hoja activa, ignora filas vacías al final
 y detiene el envío si hay filas vacías entre productos para que los números de
 fila de los errores coincidan con Sheets. Antes de enviar el snapshot, valida
-cada fila: `vigente` debe ser una casilla o `SI`/`NO`, e `imagen` debe estar
+cada fila: `vigente` debe ser una casilla o `SI`/`NO`, e `imagen_url` debe estar
 vacía, ser una URL HTTPS válida o un nombre de archivo permitido. Ante un valor
 inválido, se indica el número de fila y no se envía el snapshot. Los valores se
 envían bajo `productos` con los nombres del contrato. `vigente` se envía como
-booleano JSON; `imagen` vacío se envía como `null`, y una referencia informada
+booleano JSON; `imagen_url` vacío se envía como `null`, y una referencia informada
 se conserva sin descargar ni subir el archivo.
 
 Un HTTP `202` con `operation_id` y estado `received` se muestra como acuse de
@@ -106,7 +106,7 @@ catálogo → Enviar snapshot completo** y confirma lo siguiente:
    mismo bearer token. El resultado debe tener estado `published` y un
    `version_id`; el toast `received` por sí solo no confirma la publicación.
 3. Consulta el catálogo publicado y confirma que contiene los tres productos,
-   con `vigente` booleano y las referencias `imagen` esperadas (`null`, URL o
+   con `vigente` booleano y las referencias `imagen_url` esperadas (`null`, URL o
    nombre de archivo). La importación solo envía el snapshot a `/imports`; no
    llama a la ruta de carga de archivos.
 

@@ -50,20 +50,27 @@ respuestas JSON inválidas y fallos de conexión se devuelven como errores
 identificables, no como una lista vacía. La aplicación no requiere FastAPI ni
 Neon para servir el catálogo.
 
-El catálogo usa `imagen_url` como referencia pública. Las URLs HTTPS absolutas
-se cargan directamente desde su origen en el navegador; si el valor está vacío
-o la imagen no carga, la card muestra un marcador sin afectar el resto del
-catálogo. Otras referencias, incluidos nombres de archivo, también muestran el
-marcador. El frontend no utiliza un proxy de imágenes ni depende de FastAPI o
-Neon.
+El catálogo usa `imagen_url` como referencia de imagen. Las URLs HTTPS absolutas
+se cargan directamente desde su origen en el navegador. También se aceptan
+nombres de archivo `.jpg`, `.jpeg`, `.png` o `.webp`, que se buscan en
+`frontend/public/images/`. Por ejemplo, guarda
+`frontend/public/images/7791620187761.webp` e ingresa
+`7791620187761.webp` en `imagen_url` de la fila correspondiente en Sheets. Usa
+imágenes propias o con licencia de uso. Agregar o cambiar archivos de imagen
+requiere volver a desplegar el frontend.
+
+Solo se aceptan nombres de archivo, no rutas ni subdirectorios. Si la referencia
+no es válida, el archivo no existe o la imagen no carga, la card muestra el
+marcador actual sin afectar el resto del catálogo. El frontend no utiliza un
+proxy de imágenes ni depende de FastAPI o Neon.
 
 ## Validación de staging antes de retirar el backend actual
 
 Ejecuta esta comprobación con una copia de staging de la hoja y una deployment
 de staging del frontend. No cambies la hoja, el endpoint ni la configuración de
 producción. La imagen de prueba debe ser una URL HTTPS pública que pueda abrirse
-sin autenticación; los nombres de archivo no se muestran como imágenes en este
-frontend.
+sin autenticación, o una imagen local añadida al directorio
+`frontend/public/images/` antes de desplegar staging.
 
 1. Anota el entorno, la deployment del frontend, la deployment `/exec` de Apps
    Script, la fecha y el responsable. En la hoja, publica un producto de prueba
